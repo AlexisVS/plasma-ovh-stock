@@ -7,9 +7,24 @@ PC.ItemDelegate {
     id: ligne
     required property var modelData
     required property var racine
-    required property var villes
-    required property int colonne
     readonly property bool dispo: modelData.etat === "in"
+    readonly property var specs: [
+        ["Processeur", modelData.gamme === "vps" ? modelData.cpu + ", fréquence non publiée" : [modelData.cpu, modelData.coeurs].filter(Boolean).join(", ")],
+        ["Mémoire", modelData.ramResume],
+        ["Disques", modelData.disque ?? enumerer(modelData.disques)],
+        ["Réseau", modelData.reseau],
+        ["Lieux", modelData.sites.length ? enumerer(modelData.sites) : "Aucun en Europe pour l'instant"]
+    ].filter(s => s[1])
+
+    // ✓ vert : en stock. ? orange : à vérifier. Estompé : rupture. Normal : non communiqué.
+    function marque(d) {
+        const nom = d.nom.replace(/ /g, "&nbsp;").replace(/&nbsp;\+&nbsp;/g, " +&nbsp;")
+        const couleur = c => "<font color='" + c + "'>"
+        if (d.etat === "in") return "<b>" + couleur(Kirigami.Theme.positiveTextColor) + "✓&nbsp;" + nom + "</font></b>"
+        if (d.etat === "ask" || d.etat === "soon") return couleur(Kirigami.Theme.neutralTextColor) + "?&nbsp;" + nom + "</font>"
+        return d.etat === "out" ? couleur(Kirigami.Theme.disabledTextColor) + nom + "</font>" : nom
+    }
+    function enumerer(liste) { return liste.map(marque).join(" &nbsp;/&nbsp; ") }
 
     x: Kirigami.Units.smallSpacing
     width: ListView.view.width - Kirigami.Units.smallSpacing - Kirigami.Units.largeSpacing
@@ -30,47 +45,52 @@ PC.ItemDelegate {
     contentItem: ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
         RowLayout {
-            spacing: 0
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                RowLayout {
-                    spacing: Kirigami.Units.smallSpacing * 1.5
-                    PC.Label { text: ligne.modelData.nom; font.bold: true }
-                    PC.Label { text: ligne.racine.euros(ligne.modelData.prix); opacity: 0.85 }
-                    Rectangle {
-                        visible: ligne.modelData.nouveau
-                        implicitWidth: neuf.implicitWidth + 8
-                        implicitHeight: neuf.implicitHeight
-                        radius: 3
-                        color: Kirigami.Theme.highlightColor
-                        PC.Label { id: neuf; anchors.centerIn: parent; text: "Nouveau"; color: Kirigami.Theme.highlightedTextColor; font: Kirigami.Theme.smallFont }
-                    }
-                }
-                PC.Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    opacity: 0.7
-                    font: Kirigami.Theme.smallFont
-                    text: ligne.modelData.gamme === "vps"
-                        ? ligne.modelData.ram + ", " + ligne.modelData.disque
-                        : ligne.modelData.memoires.length ? ligne.modelData.memoires[0].nom + ", " + ligne.modelData.coeurs.split(",")[0] : ligne.modelData.cpu
-                }
+            Layout.fillWidth: true
+            Layout.rightMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.smallSpacing * 1.5
+            PC.Label { text: ligne.modelData.nom; font.bold: true }
+            PC.Label { text: ligne.racine.euros(ligne.modelData.prix); opacity: 0.85 }
+            Rectangle {
+                visible: ligne.modelData.nouveau
+                implicitWidth: neuf.implicitWidth + 8
+                implicitHeight: neuf.implicitHeight
+                radius: 3
+                color: Kirigami.Theme.highlightColor
+                PC.Label { id: neuf; anchors.centerIn: parent; text: "Nouveau"; color: Kirigami.Theme.highlightedTextColor; font: Kirigami.Theme.smallFont }
             }
+            Item { Layout.fillWidth: true }
+            PC.Label {
+                font: Kirigami.Theme.smallFont
+                opacity: 0.8
+                text: ({ "in": "En stock", soon: "Bientôt", ask: "À vérifier", unk: "Non communiqué", out: "Rupture" })[ligne.modelData.etat]
+            }
+            Voyant { etat: ligne.modelData.etat }
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.rightMargin: Kirigami.Units.smallSpacing
+            columns: 2
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: 1
             Repeater {
-                model: ligne.villes
-                Item {
-                    required property var modelData
-                    Layout.preferredWidth: ligne.colonne
-                    Layout.preferredHeight: v.implicitHeight
-                    Voyant { id: v; anchors.centerIn: parent; etat: ligne.modelData.lieux[parent.modelData[0]] ?? (ligne.modelData.etat === "out" ? "out" : "") }
+                model: ligne.specs.length * 2
+                PC.Label {
+                    required property int index
+                    readonly property bool valeur: index % 2 === 1
+                    text: ligne.specs[Math.floor(index / 2)]?.[index % 2] ?? ""
+                    textFormat: valeur ? Text.StyledText : Text.PlainText
+                    font: Kirigami.Theme.smallFont
+                    opacity: valeur ? 0.95 : 0.6
+                    wrapMode: valeur ? Text.Wrap : Text.NoWrap
+                    Layout.fillWidth: valeur
+                    Layout.alignment: Qt.AlignTop
                 }
             }
         }
         RowLayout {
             visible: ligne.dispo
             Layout.rightMargin: Kirigami.Units.smallSpacing
-            PC.Label { Layout.fillWidth: true; elide: Text.ElideRight; text: "En stock à " + ligne.modelData.villes.join(", ") }
+            PC.Label { Layout.fillWidth: true; elide: Text.ElideRight; text: "Le plus proche de Bruxelles : " + (ligne.modelData.villes[0] ?? "") }
             PC.Button { text: "Commander"; icon.name: "internet-services-symbolic"; onClicked: Qt.openUrlExternally(ligne.modelData.url) }
         }
     }

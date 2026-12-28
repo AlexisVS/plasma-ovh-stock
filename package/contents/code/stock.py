@@ -18,6 +18,7 @@ from pathlib import Path
 
 API = "https://eu.api.ovh.com/v1"
 TVA = 1.21
+VERSION = 2  # à augmenter quand le résumé du catalogue change de forme
 CATALOGUE_ECO = 5 * 60
 CATALOGUE_VPS = 30 * 60
 NOUVEAU = 7 * 86400
@@ -89,9 +90,33 @@ def nom_disques(code):
     return " + ".join(f"{n} × {capacite(int(t))} {types[k]}" for n, t, k in morceaux) or code
 
 
-def nom_memoire(code):
-    m = re.match(r"ram-(\d+)g(-ecc)?", code)
-    return f"{m[1]} Go{' ECC' if m[2] else ''}" if m else code
+def code_commun(code):
+    """« ram-32g-ecc-2133-24sk20 » devient « ram-32g-ecc-2133 », le nom utilisé par l'API de stock."""
+    return re.sub(r"-\d{2}(sk|sys)\w*(-v\d+)?$", "", code)
+
+
+def liste_ou(valeurs):
+    valeurs = [str(v) for v in dict.fromkeys(valeurs)]
+    return " ou ".join(filter(None, [", ".join(valeurs[:-1]), valeurs[-1]])) if valeurs else ""
+
+
+def nom_memoire(t, code):
+    if not t.get("size"):
+        m = re.match(r"ram-(\d+)g", code)
+        return f"{m[1]} Go" if m else code
+    nom = " ".join(filter(None, [f"{t['size']} Go", t.get("ramType"), "ECC" if t.get("ecc") else ""]))
+    return nom + (f", {t['frequency']} MHz" if t.get("frequency") else "")
+
+
+def resume_memoire(ts):
+    """Toutes les tailles proposées sur une ligne : « 32 ou 64 Go DDR4 ECC, 2400 MHz »."""
+    ts = sorted((t for t in ts if t.get("size")), key=lambda t: t["size"])
+    if not ts:
+        return ""
+    types = liste_ou(t.get("ramType") for t in ts if t.get("ramType"))
+    freq = liste_ou(sorted({t["frequency"] for t in ts if t.get("frequency")}))
+    nom = " ".join(filter(None, [liste_ou(t["size"] for t in ts) + " Go", types, "ECC" if all(t.get("ecc") for t in ts) else ""]))
+    return nom + (f", {freq} MHz" if freq else "")
 
 
 def technique(objet, produits):
@@ -128,17 +153,19 @@ def resumer_eco(cat):
 
         def choix(famille, nommer):
             f = familles.get(famille) or {"addons": [], "default": None}
-            liste = [{"code": a.removesuffix("-" + code), "nom": nommer(a), "prix": ttc(mensuel(ajouts[a])),
+            liste = [{"code": code_commun(a), "nom": nommer(a), "prix": ttc(mensuel(ajouts[a])),
                       "defaut": a == f.get("default")} for a in f["addons"] if a in ajouts]
             return sorted(liste, key=lambda o: o["prix"])
 
         debits = [technique(ajouts[a], produits) for a in familles.get("bandwidth", {}).get("addons", []) if a in ajouts]
+        ram = {a: technique(ajouts[a], produits).get("memory") or {}
+               for a in familles.get("memory", {}).get("addons", []) if a in ajouts}
         segment = "kimsufi" if gamme == "ks" else "soyoustart"
         sortie.append({
             "id": code, "nom": nom, "gamme": gamme, "prix": ttc(mensuel(p)), "installation": ttc(installation(p)),
             "cpu": cpu or " ".join(filter(None, [c.get("brand"), c.get("model")])) or "Non précisé", "coeurs": coeurs,
             "reseau": nom_debit(debits[0]) if debits else "",
-            "disques": choix("storage", nom_disques), "memoires": choix("memory", nom_memoire),
+            "disques": choix("storage", nom_disques), "memoires": choix("memory", lambda a: nom_memoire(ram[a], a)), "ramResume": resume_memoire(ram.values()),
             "url": f"https://eco.ovhcloud.com/fr/{segment}/{nom.lower()}/",
         })
     return sortie
@@ -176,6 +203,7 @@ def resumer_vps(cat):
             "prix": ttc(mensuel(p)), "installation": ttc(installation(p)),
             "cpu": f"{(t.get('cpu') or {}).get('cores', '?')} vCores partagés", "coeurs": "Fréquence non publiée",
             "ram": f"{(t.get('memory') or {}).get('size', '?')} Go",
+            "ramResume": f"{(t.get('memory') or {}).get('size', '?')} Go, fréquence non publiée",
             "disque": f"{capacite(disque.get('capacity', 0))} {disque.get('interface', '')}".strip(),
             "reseau": nom_debit(t), "sauvegardes": sauvegardes, "extras": extras,
             "url": "https://www.ovhcloud.com/fr/vps/",
@@ -230,6 +258,9 @@ def stock_vps(reponse):
 
 
 def relever(cache, maintenant):
+    if cache.get("version") != VERSION:
+        cache.clear()
+        cache["version"] = VERSION
     for cle, age, chemin, resumer in (("eco", CATALOGUE_ECO, "eco", resumer_eco), ("vps", CATALOGUE_VPS, "vps", resumer_vps)):
         if maintenant - cache.get(cle, {}).get("date", 0) >= age:
             modeles = resumer(lire(f"/order/catalog/public/{chemin}?ovhSubsidiary=FR"))
@@ -249,6 +280,7 @@ def relever(cache, maintenant):
         modeles = list(groupe.map(un, modeles))
     for m in modeles:
         m["etat"] = meilleur(m["lieux"].values())
+        m["sites"] = [{"nom": NOM[c], "etat": m["lieux"][c]} for c in ORDRE if c in m["lieux"]]
         m["villes"] = [NOM[c] for c in ORDRE if m["lieux"].get(c) == "in"]
     return modeles
 

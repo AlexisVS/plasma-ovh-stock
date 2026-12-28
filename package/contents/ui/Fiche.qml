@@ -11,7 +11,7 @@ ColumnLayout {
     property var extras: ({})
 
     readonly property var specs: [
-        ["Processeur", modele.cpu], ["", modele.coeurs], ["Mémoire", modele.ram ?? ""],
+        ["Processeur", modele.cpu], ["", modele.coeurs], ["Mémoire", modele.ram ? modele.ramResume : ""],
         ["Disque", modele.disque ?? ""], ["Réseau", modele.reseau],
         ["Stock", modele.etat === "in" ? modele.villes.join(", ") : ({ soon: "Bientôt", ask: "À vérifier chez OVHcloud", unk: "Non communiqué", out: "En rupture en Europe" })[modele.etat]]
     ].filter(s => s[1])

@@ -49,7 +49,16 @@ class Test(unittest.TestCase):
     def test_noms(self):
         self.assertEqual(stock.nom_disques("hybridsoftraid-4x4000sa-1x500nvme-x"), "4 × 4 To HDD + 1 × 500 Go NVMe")
         self.assertEqual(stock.nom_disques("softraid-2x1200nvme"), "2 × 1,2 To NVMe")
-        self.assertEqual(stock.nom_memoire("ram-64g-ecc-2400"), "64 Go ECC")
+        t = lambda n, f: {"size": n, "ramType": "DDR4", "ecc": True, "frequency": f}
+        self.assertEqual(stock.nom_memoire(t(64, 2400), ""), "64 Go DDR4 ECC, 2400 MHz")
+        self.assertEqual(stock.resume_memoire([t(256, 2400), t(64, 2133)]), "64 ou 256 Go DDR4 ECC, 2133 ou 2400 MHz")
+        self.assertEqual(stock.nom_memoire({}, "ram-16g-24skstor01"), "16 Go")
+
+    def test_codes_du_catalogue_et_du_stock(self):
+        for a, b in (("ram-32g-ecc-2133-24sk20", "ram-32g-ecc-2133"), ("softraid-2x4000sa-24sk50-v1", "softraid-2x4000sa"),
+                     ("softraid-2x960nvme-26sk50a-v1", "softraid-2x960nvme"), ("ram-96g-ecc-2400-24sys", "ram-96g-ecc-2400"),
+                     ("hybridsoftraid-4x4000sa-1x500nvme-24skstor01-v1", "hybridsoftraid-4x4000sa-1x500nvme")):
+            self.assertEqual(stock.code_commun(a), b)
 
 
 unittest.main()

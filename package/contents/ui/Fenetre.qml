@@ -8,26 +8,22 @@ import org.kde.plasma.plasmoid
 PlasmaExtras.Representation {
     id: fenetre
     required property var racine
-    readonly property var gammes: [{ id: "ks", nom: "Kimsufi" }, { id: "vps", nom: "VPS" }, { id: "sys", nom: "So you Start" }]
+    readonly property var gammes: [{ id: "", nom: "Tous" }, { id: "ks", nom: "Kimsufi" }, { id: "vps", nom: "VPS" }, { id: "sys", nom: "So you Start" }]
     readonly property string gamme: gammes[onglets.currentIndex].id
-    readonly property var villes: gamme === "vps"
-        ? [["bru", "Bruxelles"], ["rbx", "Roubaix"], ["gra", "Gravelines"], ["lim", "Limburg"], ["sbg", "Strasbourg"], ["mil", "Milan"], ["waw", "Varsovie"]]
-        : [["rbx", "Roubaix"], ["gra", "Gravelines"], ["lim", "Limburg"], ["eri", "Erith"], ["sbg", "Strasbourg"], ["waw", "Varsovie"]]
     readonly property var visibles: {
         const rang = { "in": 0, soon: 1, ask: 2, unk: 3, out: 4 }
-        return racine.modeles.filter(m => m.gamme === gamme)
+        return racine.modeles.filter(m => !gamme || m.gamme === gamme)
             .sort((a, b) => rang[a.etat] - rang[b.etat] || b.nouveau - a.nouveau || a.prix - b.prix)
     }
     readonly property var fiche: racine.modeles.find(m => m.id === racine.ouvert) ?? null
     // Garde le dernier modèle le temps que la fiche se ferme.
     property var derniere: null
     onFicheChanged: if (fiche) derniere = fiche
-    readonly property int colonne: Kirigami.Units.gridUnit * 2
 
-    Layout.minimumWidth: Kirigami.Units.gridUnit * 25
+    Layout.minimumWidth: Kirigami.Units.gridUnit * 27
     Layout.minimumHeight: Kirigami.Units.gridUnit * 20
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 27
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 34
+    Layout.preferredWidth: Kirigami.Units.gridUnit * 33
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 42
 
     header: PlasmaExtras.PlasmoidHeading {
         contentItem: RowLayout {
@@ -43,13 +39,13 @@ PlasmaExtras.Representation {
                 id: onglets
                 visible: fenetre.fiche === null
                 Layout.fillWidth: true
-                currentIndex: Math.min(2, Plasmoid.configuration.onglet)
-                onCurrentIndexChanged: Plasmoid.configuration.onglet = currentIndex
+                currentIndex: Math.min(3, Plasmoid.configuration.filtre)
+                onCurrentIndexChanged: Plasmoid.configuration.filtre = currentIndex
                 Repeater {
                     model: fenetre.gammes
                     PC.TabButton {
                         required property var modelData
-                        readonly property int nb: fenetre.racine.enStock.filter(m => m.gamme === modelData.id).length
+                        readonly property int nb: fenetre.racine.enStock.filter(m => !modelData.id || m.gamme === modelData.id).length
                         text: modelData.nom + (nb ? " (" + nb + ")" : "")
                     }
                 }
@@ -90,7 +86,7 @@ PlasmaExtras.Representation {
             font: Kirigami.Theme.smallFont
             opacity: 0.75
             text: fenetre.racine.date === 0 ? "Première vérification en cours"
-                : "Vérifié à " + fenetre.racine.heure(fenetre.racine.date) + ". Prix TTC par mois, Europe seulement."
+                : "Vérifié à " + fenetre.racine.heure(fenetre.racine.date) + ". Prix TTC par mois. ✓ en stock, ? à vérifier, estompé : rupture."
         }
     }
 
@@ -106,35 +102,6 @@ PlasmaExtras.Representation {
             text: "OVHcloud ne répond pas. " + (fenetre.racine.date ? "Le stock affiché date de " + fenetre.racine.heure(fenetre.racine.date) + "." : "Nouvel essai dans une minute.")
         }
 
-        // Noms des datacenters, du plus proche au plus loin de Bruxelles.
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
-            visible: fenetre.fiche === null && fenetre.visibles.length > 0
-            Row {
-                anchors { right: parent.right; bottom: parent.bottom; rightMargin: parent.width - liste.width + Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing }
-                Repeater {
-                    model: fenetre.villes
-                    Item {
-                        required property var modelData
-                        required property int index
-                        width: fenetre.colonne
-                        height: Kirigami.Units.gridUnit * 4
-                        PC.Label {
-                            x: parent.width / 2
-                            y: parent.height - height
-                            transformOrigin: Item.BottomLeft
-                            rotation: -58
-                            text: parent.modelData[1]
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            font.bold: parent.index === 0
-                            opacity: parent.index === 0 ? 1 : 0.75
-                        }
-                    }
-                }
-            }
-        }
-
         PC.ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -147,7 +114,7 @@ PlasmaExtras.Representation {
                 spacing: Kirigami.Units.smallSpacing
                 topMargin: Kirigami.Units.smallSpacing
                 bottomMargin: Kirigami.Units.smallSpacing
-                delegate: Ligne { racine: fenetre.racine; villes: fenetre.villes; colonne: fenetre.colonne }
+                delegate: Ligne { racine: fenetre.racine }
                 PlasmaExtras.PlaceholderMessage {
                     anchors.centerIn: parent
                     width: parent.width - Kirigami.Units.gridUnit * 4
