@@ -1,0 +1,55 @@
+import sys, unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parents[1] / "package/contents/code"))
+import stock
+
+
+def modele(i, etat): return {"id": i, "etat": etat}
+def dispo(disque, **dc): return {"memory": "ram-32g", "storage": disque, "datacenters": [{"datacenter": k, "availability": v} for k, v in dc.items()]}
+
+
+class Test(unittest.TestCase):
+    def test_premier_passage_muet_puis_nouveau_et_retour(self):
+        mem = {}
+        self.assertEqual(stock.comparer([modele("a", "in"), modele("b", "out")], mem, 10**6), [])
+        e = stock.comparer([modele("a", "in"), modele("b", "in"), modele("c", "out")], mem, 10**6 + 60)
+        self.assertEqual([(x["type"], x["id"]) for x in e], [("stock", "b"), ("nouveau", "c")])
+
+    def test_pas_de_rafale_si_le_stock_clignote(self):
+        mem = {}
+        t = 10**6
+        stock.comparer([modele("a", "out")], mem, t)
+        self.assertEqual(len(stock.comparer([modele("a", "in")], mem, t + 60)), 1)
+        stock.comparer([modele("a", "out")], mem, t + 120)
+        self.assertEqual(stock.comparer([modele("a", "in")], mem, t + 180), [])
+        stock.comparer([modele("a", "out")], mem, t + 240)
+        self.assertEqual(len(stock.comparer([modele("a", "in")], mem, t + 4000)), 1)
+
+    def test_nouveau_modele_puis_mise_en_stock(self):
+        mem = {}
+        t = 10**6
+        stock.comparer([modele("a", "out")], mem, t)
+        m = [modele("a", "out"), modele("n", "out")]
+        self.assertEqual(stock.comparer(m, mem, t + 60)[0]["type"], "nouveau")
+        self.assertTrue(m[1]["nouveau"]); self.assertFalse(m[0]["nouveau"])
+
+    def test_nouveau_puis_stock_dans_la_foulee(self):
+        mem = {}
+        t = 10**6
+        stock.comparer([modele("a", "out")], mem, t)
+        stock.comparer([modele("n", "out")], mem, t + 60)
+        self.assertEqual(stock.comparer([modele("n", "in")], mem, t + 120), [{"type": "stock", "id": "n"}])
+
+    def test_config_hors_catalogue_a_verifier(self):
+        m = {"disques": [{"code": "softraid-2x2000sa"}], "memoires": [{"code": "ram-32g"}]}
+        r = stock.stock_eco(m, [dispo("softraid-2x4000sa", rbx="1H-low"), dispo("softraid-2x2000sa", rbx="unavailable", gra="72H", sbg="unknown", bhs="1H-low")])
+        self.assertEqual(r, {"rbx": "ask", "gra": "in", "sbg": "unk"})
+        self.assertEqual(m["disques"][0]["etat"], "in")
+
+    def test_noms(self):
+        self.assertEqual(stock.nom_disques("hybridsoftraid-4x4000sa-1x500nvme-x"), "4 × 4 To HDD + 1 × 500 Go NVMe")
+        self.assertEqual(stock.nom_disques("softraid-2x1200nvme"), "2 × 1,2 To NVMe")
+        self.assertEqual(stock.nom_memoire("ram-64g-ecc-2400"), "64 Go ECC")
+
+
+unittest.main()

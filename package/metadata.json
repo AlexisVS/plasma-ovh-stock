@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "io.github.alexisvs.ovhstock",
+        "Name": "Stock OVHcloud",
+        "Description": "Voir tous les Kimsufi et VPS, et être prévenu dès qu'ils arrivent",
+        "Category": "Online Services",
+        "Icon": "network-server",
+        "License": "MIT",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
