@@ -1,22 +1,74 @@
-# Stock OVHcloud, widget Plasma 6
+# Stock OVHcloud, widget pour KDE Plasma 6
 
-Montre tous les Kimsufi, VPS (dernière génération) et So you Start vendus en Europe, leur stock par
-datacenter, leurs specs et leurs options. Prévient quand un modèle revient en stock ou quand un nouveau
-modèle apparaît dans le catalogue. Il ne commande rien et n'utilise aucun compte.
+Voir d'un coup d'œil les Kimsufi, VPS et So you Start disponibles en Europe, et recevoir une notification dès
+qu'un serveur revient en stock ou qu'un nouveau modèle sort.
 
-- `package/contents/code/stock.py` : lit l'API publique d'OVHcloud (stock à chaque passage, catalogue
-  Kimsufi toutes les 5 minutes, catalogue VPS toutes les 30) et écrit un résumé JSON.
-- `package/contents/ui/` : l'interface. `design/` : les maquettes.
-- État gardé dans `~/.local/state/ovh-stock-widget/`.
+*English: a KDE Plasma 6 widget that shows OVHcloud Kimsufi, VPS and So you Start stock in Europe and notifies
+you when a server is back or a new model appears. The interface is in French. See the install commands below.*
 
-    python3 tests/test_stock.py                      # tests
-    kpackagetool6 -t Plasma/Applet -i package        # installer
-    kpackagetool6 -t Plasma/Applet -u package        # mettre à jour, puis relancer plasmashell
-    kpackagetool6 -t Plasma/Applet -r io.github.alexisvs.ovhstock   # retirer
+![La liste des serveurs](captures/liste.png)
 
-Filtres (réglages du widget) : prix options comprises, cœurs, fréquence boost, mémoire, HDD, SSD ou NVMe, bande
-passante, lieux. Ils jugent chaque paire mémoire et disques, et commandent aussi les alertes de retour en stock.
-Un nouveau modèle est toujours annoncé, même hors filtres.
+## Installer
 
-États : en stock (coche verte) ; à vérifier (« ? » orange : du stock est annoncé pour une configuration
-absente du catalogue) ; non communiqué (« ? » gris) ; rupture (tiret). Prix TTC à 21 %.
+Il faut KDE Plasma 6 et Python 3, déjà présent sur la plupart des distributions.
+
+```sh
+curl -LO https://github.com/AlexisVS/plasma-ovh-stock/releases/latest/download/ovh-stock.plasmoid
+kpackagetool6 -t Plasma/Applet -i ovh-stock.plasmoid
+```
+
+Ensuite, clic droit sur le bureau ou la barre des tâches, « Ajouter ou gérer des composants graphiques »,
+cherche **Stock OVHcloud** et glisse-le où tu veux.
+
+**Mettre à jour** : retélécharge le fichier, puis
+
+```sh
+kpackagetool6 -t Plasma/Applet -u ovh-stock.plasmoid
+systemctl --user restart plasma-plasmashell.service
+```
+
+**Désinstaller** :
+
+```sh
+kpackagetool6 -t Plasma/Applet -r io.github.alexisvs.ovhstock
+```
+
+## Ce qu'il fait
+
+- Montre pour chaque serveur le processeur, la mémoire, les disques, la bande passante, les lieux et le prix.
+- Lit le catalogue d'OVHcloud : un nouveau modèle apparaît tout seul.
+- Vérifie le stock toutes les minutes (réglable), le catalogue Kimsufi et So you Start toutes les 5 minutes,
+  celui des VPS toutes les 30.
+- Filtre par prix (options comprises), cœurs, fréquence boost, mémoire, HDD, SSD ou NVMe, bande passante et lieux.
+  Les filtres commandent aussi les alertes de retour en stock ; un nouveau modèle est toujours annoncé.
+
+![Les filtres](captures/filtres.png)
+
+| État | Sens |
+|---|---|
+| ✓ En stock | Une configuration du catalogue est disponible |
+| ? À vérifier | Du stock est annoncé, mais pour une configuration absente du catalogue |
+| Non communiqué | OVHcloud répond « unknown » |
+| Rupture | Rien de disponible |
+
+## Bon à savoir
+
+- Il ne commande rien et n'utilise aucun compte : il lit seulement l'API publique d'OVHcloud.
+- Il surveille tant que la session est ouverte.
+- Les prix viennent du catalogue français, avec 21 % de TVA (Belgique). Pour un autre taux, change `TVA` dans
+  `package/contents/code/stock.py`. Les lieux sont rangés du plus proche au plus loin de Bruxelles.
+- La capacité des disques est comptée avant RAID.
+
+## Développer
+
+```sh
+git clone https://github.com/AlexisVS/plasma-ovh-stock.git
+cd plasma-ovh-stock
+python3 tests/test_stock.py
+kpackagetool6 -t Plasma/Applet -i package
+```
+
+`stock.py` lit l'API et écrit un résumé JSON, `package/contents/ui/` l'affiche. Les maquettes sont dans `design/`.
+L'état est gardé dans `~/.local/state/ovh-stock-widget/`.
+
+Projet indépendant, sans lien avec OVHcloud. Licence [MIT](LICENSE).

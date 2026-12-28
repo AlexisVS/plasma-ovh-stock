@@ -7,7 +7,13 @@
         "Category": "Online Services",
         "Icon": "network-server",
         "License": "MIT",
-        "Version": "1.0"
+        "Version": "1.0.0",
+        "Website": "https://github.com/AlexisVS/plasma-ovh-stock",
+        "Authors": [
+            {
+                "Name": "AlexisVS"
+            }
+        ]
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }
