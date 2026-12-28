@@ -18,7 +18,7 @@ from pathlib import Path
 
 API = "https://eu.api.ovh.com/v1"
 TVA = 1.21
-VERSION = 3  # à augmenter quand le résumé du catalogue change de forme
+VERSION = 4  # à augmenter quand le résumé du catalogue change de forme
 CATALOGUE_ECO = 5 * 60
 CATALOGUE_VPS = 30 * 60
 NOUVEAU = 7 * 86400
@@ -146,9 +146,10 @@ def resumer_eco(cat):
         coeurs = ""
         if c.get("cores"):
             coeurs = f"{c['cores']} cœurs, {c.get('threads', c['cores'])} threads"
-            if c.get("frequency"):
-                coeurs += f", {nombre(c['frequency'])}"
-                coeurs += f" à {nombre(c['boost'])} GHz" if c.get("boost") else " GHz"
+            if c.get("boost"):
+                coeurs += f", {nombre(c['boost'])} GHz en boost"
+            elif c.get("frequency"):
+                coeurs += f", {nombre(c['frequency'])} GHz, boost non publié"
         familles = {f["name"]: f for f in p["addonFamilies"]}
 
         def choix(famille, nommer):
@@ -164,7 +165,7 @@ def resumer_eco(cat):
         sortie.append({
             "id": code, "nom": nom, "gamme": gamme, "prix": ttc(mensuel(p)), "installation": ttc(installation(p)),
             "cpu": cpu or " ".join(filter(None, [c.get("brand"), c.get("model")])) or "Non précisé", "coeurs": coeurs,
-            "nbCoeurs": (c.get("cores") or 0) * (c.get("number") or 1), "ghz": c.get("frequency") or 0,
+            "nbCoeurs": (c.get("cores") or 0) * (c.get("number") or 1), "ghz": c.get("boost") or c.get("frequency") or 0,
             "mbits": max(((t.get("bandwidth") or {}).get("level") or 0 for t in debits), default=0),
             "reseau": nom_debit(debits[0]) if debits else "",
             "disques": choix("storage", nom_disques), "memoires": choix("memory", lambda a: nom_memoire(ram[a], a)), "ramResume": resume_memoire(ram.values()),

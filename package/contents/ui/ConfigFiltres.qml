@@ -34,7 +34,7 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         Minimum { id: prix; Kirigami.FormData.label: "Prix par mois, options comprises :"; prefixe: "Au plus "; unite: "€ TTC"; to: 500; stepSize: 5 }
         Minimum { id: coeurs; Kirigami.FormData.label: "Processeur :"; unite: "cœurs"; to: 64; stepSize: 2 }
-        Minimum { id: ghz; Kirigami.FormData.label: "Fréquence de base :"; unite: "GHz"; diviseur: 10; to: 50; stepSize: 1 }
+        Minimum { id: ghz; Kirigami.FormData.label: "Fréquence boost :"; unite: "GHz"; diviseur: 10; to: 60; stepSize: 1 }
         Minimum { id: ram; Kirigami.FormData.label: "Mémoire :"; unite: "Go"; to: 512; stepSize: 4 }
         Minimum { id: hdd; Kirigami.FormData.label: "Disques durs (HDD) :"; unite: "To"; to: 100; stepSize: 1 }
         Minimum { id: flash; Kirigami.FormData.label: "SSD ou NVMe :"; unite: "Go"; to: 10000; stepSize: 100 }

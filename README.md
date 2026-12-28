@@ -14,7 +14,7 @@ modèle apparaît dans le catalogue. Il ne commande rien et n'utilise aucun comp
     kpackagetool6 -t Plasma/Applet -u package        # mettre à jour, puis relancer plasmashell
     kpackagetool6 -t Plasma/Applet -r io.github.alexisvs.ovhstock   # retirer
 
-Filtres (réglages du widget) : prix options comprises, cœurs, fréquence, mémoire, HDD, SSD ou NVMe, bande
+Filtres (réglages du widget) : prix options comprises, cœurs, fréquence boost, mémoire, HDD, SSD ou NVMe, bande
 passante, lieux. Ils jugent chaque paire mémoire et disques, et commandent aussi les alertes de retour en stock.
 Un nouveau modèle est toujours annoncé, même hors filtres.
 
