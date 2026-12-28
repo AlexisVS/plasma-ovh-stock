@@ -18,7 +18,7 @@ from pathlib import Path
 
 API = "https://eu.api.ovh.com/v1"
 TVA = 1.21
-VERSION = 2  # à augmenter quand le résumé du catalogue change de forme
+VERSION = 3  # à augmenter quand le résumé du catalogue change de forme
 CATALOGUE_ECO = 5 * 60
 CATALOGUE_VPS = 30 * 60
 NOUVEAU = 7 * 86400
@@ -164,6 +164,8 @@ def resumer_eco(cat):
         sortie.append({
             "id": code, "nom": nom, "gamme": gamme, "prix": ttc(mensuel(p)), "installation": ttc(installation(p)),
             "cpu": cpu or " ".join(filter(None, [c.get("brand"), c.get("model")])) or "Non précisé", "coeurs": coeurs,
+            "nbCoeurs": (c.get("cores") or 0) * (c.get("number") or 1), "ghz": c.get("frequency") or 0,
+            "mbits": max(((t.get("bandwidth") or {}).get("level") or 0 for t in debits), default=0),
             "reseau": nom_debit(debits[0]) if debits else "",
             "disques": choix("storage", nom_disques), "memoires": choix("memory", lambda a: nom_memoire(ram[a], a)), "ramResume": resume_memoire(ram.values()),
             "url": f"https://eco.ovhcloud.com/fr/{segment}/{nom.lower()}/",
@@ -202,6 +204,9 @@ def resumer_vps(cat):
             "id": p["planCode"], "nom": f"VPS-{m[2]}" + (" local" if m[3] else ""), "gamme": "vps",
             "prix": ttc(mensuel(p)), "installation": ttc(installation(p)),
             "cpu": f"{(t.get('cpu') or {}).get('cores', '?')} vCores partagés", "coeurs": "Fréquence non publiée",
+            "nbCoeurs": (t.get("cpu") or {}).get("cores") or 0, "ghz": 0,
+            "mbits": (t.get("bandwidth") or {}).get("level") or 0,
+            "ramGo": (t.get("memory") or {}).get("size") or 0, "disqueGo": disque.get("capacity") or 0,
             "ram": f"{(t.get('memory') or {}).get('size', '?')} Go",
             "ramResume": f"{(t.get('memory') or {}).get('size', '?')} Go, fréquence non publiée",
             "disque": f"{capacite(disque.get('capacity', 0))} {disque.get('interface', '')}".strip(),
@@ -223,28 +228,85 @@ def meilleur(etats):
     return min(etats, key=RANG.get, default="out")
 
 
-def stock_eco(modele, dispos):
-    """Une configuration n'est « en stock » que si le catalogue la propose vraiment."""
-    disques = {d["code"]: d for d in modele["disques"]}
-    memoires = {m["code"] for m in modele["memoires"]}
-    lieux, par_disque = {}, {c: [] for c in disques}
+def tailles(code):
+    """Capacité brute en Go des disques durs et des SSD ou NVMe d'une option."""
+    hdd = flash = 0
+    for n, t, k in re.findall(r"(\d+)x(\d+)(nvme|ssd|sas|sa)", code):
+        if k in ("sa", "sas"):
+            hdd += int(n) * int(t)
+        else:
+            flash += int(n) * int(t)
+    return hdd, flash
+
+
+def configurations_eco(modele, dispos):
+    """Toutes les paires mémoire et disques, avec leur prix et leur stock par lieu.
+
+    Une paire absente du catalogue ne peut pas se commander : son stock devient « à vérifier ».
+    """
+    configs = {}
+
+    def ajouter(mem, disque, prix, hors):
+        ram = re.match(r"ram-(\d+)g", mem)
+        hdd, flash = tailles(disque)
+        configs[mem, disque] = {"mem": mem, "disque": disque, "ram": int(ram[1]) if ram else 0, "hdd": hdd,
+                                "flash": flash, "prix": prix, "hors": hors, "lieux": {}}
+
+    for m in modele["memoires"]:
+        for d in modele["disques"]:
+            ajouter(m["code"], d["code"], round(modele["prix"] + m["prix"] + d["prix"], 2), False)
     for d in dispos:
-        connue = d.get("storage") in disques and d.get("memory") in memoires
-        for dc in d["datacenters"]:
-            v = ville(dc["datacenter"])
-            if v not in NOM:
+        cle = (code_commun(d.get("memory") or ""), code_commun(d.get("storage") or ""))
+        lieux = {ville(x["datacenter"]): etat_dispo(x["availability"]) for x in d["datacenters"]}
+        lieux = {v: e for v, e in lieux.items() if v in NOM}
+        if cle not in configs:
+            lieux = {v: "ask" for v, e in lieux.items() if e == "in"}
+            if not lieux:
                 continue
-            etat = etat_dispo(dc["availability"])
-            if not connue and etat == "in":
-                etat = "ask"
-            elif not connue:
-                continue
-            lieux.setdefault(v, []).append(etat)
-            if connue:
-                par_disque[d["storage"]].append(etat)
-    for c, etats in par_disque.items():
-        disques[c]["etat"] = meilleur(etats)
-    return {v: meilleur(e) for v, e in lieux.items()}
+            ajouter(*cle, None, True)
+        configs[cle]["lieux"] = lieux
+    return list(configs.values())
+
+
+def configurations_vps(modele, lieux):
+    sauvegarde = modele["sauvegardes"][0]["prix"] if modele["sauvegardes"] else 0
+    return [{"mem": "", "disque": "", "ram": modele["ramGo"], "hdd": 0, "flash": modele["disqueGo"],
+             "prix": round(modele["prix"] + sauvegarde, 2), "hors": False, "lieux": lieux}]
+
+
+def filtrer(m, configs, f):
+    """Ne garde que ce qui répond au filtre : stock, lieux et options sont recalculés dessus."""
+    def assez(valeur, cle):
+        return (valeur or 0) >= (f.get(cle) or 0)
+
+    modele_ok = assez(m["nbCoeurs"], "coeurs") and assez(m["ghz"], "ghz") and assez(m["mbits"], "mbits")
+    prix_max = f.get("prix") or 0
+    voulus = set(f.get("lieux") or [])
+    bonnes = [c for c in configs if modele_ok and assez(c["ram"], "ram") and assez(c["hdd"], "hdd") and assez(c["flash"], "flash")
+              and (not prix_max or (c["prix"] or m["prix"]) <= prix_max)]
+    if voulus:
+        bonnes = [dict(c, lieux={v: e for v, e in c["lieux"].items() if v in voulus}) for c in bonnes]
+        # Sans aucun lieu connu, le modèle reste visible : il est en rupture, pas exclu.
+        if any(c["lieux"] for c in configs):
+            bonnes = [c for c in bonnes if c["lieux"]]
+    vendues = [c for c in bonnes if not c["hors"]]
+    par_lieu = {}
+    for c in bonnes:
+        for v, e in c["lieux"].items():
+            par_lieu.setdefault(v, []).append(e)
+    m["lieux"] = {v: meilleur(e) for v, e in par_lieu.items()}
+    m["correspond"] = bool(vendues)
+    m["etat"] = meilleur(m["lieux"].values()) if vendues else "out"
+    dispo = [c for c in vendues if "in" in c["lieux"].values()]
+    m["prixConfig"] = min((c["prix"] for c in dispo or vendues), default=m["prix"])
+    for cle, champ in (("disques", "disque"), ("memoires", "mem")):
+        for o in m.get(cle, []):
+            siennes = [c for c in vendues if c[champ] == o["code"]]
+            o["convient"] = bool(siennes)
+            o["etat"] = meilleur(e for c in siennes or [c for c in configs if c[champ] == o["code"]] for e in c["lieux"].values())
+    m["sites"] = [{"nom": NOM[c], "etat": m["lieux"][c]} for c in ORDRE if c in m["lieux"]]
+    m["villes"] = [x["nom"] for x in m["sites"] if x["etat"] == "in"]
+    return m
 
 
 def stock_vps(reponse):
@@ -257,7 +319,7 @@ def stock_vps(reponse):
     return lieux
 
 
-def relever(cache, maintenant):
+def relever(cache, maintenant, filtre):
     if cache.get("version") != VERSION:
         cache.clear()
         cache["version"] = VERSION
@@ -271,18 +333,13 @@ def relever(cache, maintenant):
 
     def un(m):
         if m["gamme"] == "vps":
-            m["lieux"] = stock_vps(lire(f"/vps/order/rule/datacenter?ovhSubsidiary=FR&planCode={m['id']}"))
-        else:
-            m["lieux"] = stock_eco(m, lire(f"/dedicated/server/datacenter/availabilities?planCode={m['id']}"))
-        return m
+            r = lire(f"/vps/order/rule/datacenter?ovhSubsidiary=FR&planCode={m['id']}")
+            return filtrer(m, configurations_vps(m, stock_vps(r)), filtre)
+        r = lire(f"/dedicated/server/datacenter/availabilities?planCode={m['id']}")
+        return filtrer(m, configurations_eco(m, r), filtre)
 
     with ThreadPoolExecutor(6) as groupe:
-        modeles = list(groupe.map(un, modeles))
-    for m in modeles:
-        m["etat"] = meilleur(m["lieux"].values())
-        m["sites"] = [{"nom": NOM[c], "etat": m["lieux"][c]} for c in ORDRE if c in m["lieux"]]
-        m["villes"] = [NOM[c] for c in ORDRE if m["lieux"].get(c) == "in"]
-    return modeles
+        return list(groupe.map(un, modeles))
 
 
 def comparer(modeles, memoire, maintenant):
@@ -316,6 +373,7 @@ def ecrire(chemin, contenu):
 
 
 def main():
+    filtre = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {}
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ovh-stock-widget"
     base.mkdir(parents=True, exist_ok=True)
     fichier = base / "etat.json"
@@ -328,7 +386,7 @@ def main():
         maintenant = int(time.time())
         resultat = {"erreur": "", "evenements": []}
         try:
-            modeles = relever(memoire.setdefault("cache", {}), maintenant)
+            modeles = relever(memoire.setdefault("cache", {}), maintenant, filtre)
             resultat["evenements"] = comparer(modeles, memoire, maintenant)
             memoire["dernier"] = {"date": maintenant, "modeles": modeles}
         except Exception as e:

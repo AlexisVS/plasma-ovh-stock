@@ -40,11 +40,42 @@ class Test(unittest.TestCase):
         stock.comparer([modele("n", "out")], mem, t + 60)
         self.assertEqual(stock.comparer([modele("n", "in")], mem, t + 120), [{"type": "stock", "id": "n"}])
 
+    def serveur(self):
+        return {"prix": 20, "nbCoeurs": 4, "ghz": 3.8, "mbits": 500,
+                "memoires": [{"code": "ram-32g", "prix": 0}, {"code": "ram-64g", "prix": 10}],
+                "disques": [{"code": "softraid-2x2000sa", "prix": 0}, {"code": "softraid-3x4000sa", "prix": 10}, {"code": "softraid-2x500nvme", "prix": 0}]}
+
+    def passer(self, dispos, **f):
+        m = self.serveur()
+        return stock.filtrer(m, stock.configurations_eco(m, dispos), f)
+
     def test_config_hors_catalogue_a_verifier(self):
-        m = {"disques": [{"code": "softraid-2x2000sa"}], "memoires": [{"code": "ram-32g"}]}
-        r = stock.stock_eco(m, [dispo("softraid-2x4000sa", rbx="1H-low"), dispo("softraid-2x2000sa", rbx="unavailable", gra="72H", sbg="unknown", bhs="1H-low")])
-        self.assertEqual(r, {"rbx": "ask", "gra": "in", "sbg": "unk"})
+        m = self.passer([dispo("softraid-2x4000sa", rbx="1H-low"), dispo("softraid-2x2000sa", rbx="unavailable", gra="72H", sbg="unknown", bhs="1H-low")])
+        self.assertEqual(m["lieux"], {"rbx": "ask", "gra": "in", "sbg": "unk"})
         self.assertEqual(m["disques"][0]["etat"], "in")
+
+    def test_filtre_sur_les_options(self):
+        d = [dispo("softraid-2x2000sa", rbx="1H-low"), dispo("softraid-3x4000sa", rbx="unavailable")]
+        self.assertEqual(self.passer(d)["etat"], "in")
+        m = self.passer(d, hdd=8000)
+        self.assertEqual((m["correspond"], m["etat"], m["prixConfig"]), (True, "out", 30))
+        self.assertEqual([o["convient"] for o in m["disques"]], [False, True, False])
+
+    def test_filtre_prix_options_comprises(self):
+        self.assertTrue(self.passer([], hdd=8000, prix=30)["correspond"])
+        self.assertFalse(self.passer([], hdd=8000, prix=29)["correspond"])
+        self.assertFalse(self.passer([], hdd=8000, ram=64, prix=30)["correspond"])
+
+    def test_filtre_processeur_et_reseau(self):
+        self.assertTrue(self.passer([], coeurs=4, ghz=3.8, mbits=500)["correspond"])
+        for f in ({"coeurs": 6}, {"ghz": 4}, {"mbits": 1000}, {"flash": 2000}):
+            self.assertFalse(self.passer([], **f)["correspond"], f)
+
+    def test_filtre_lieux(self):
+        d = [dispo("softraid-2x2000sa", rbx="unavailable", waw="1H-low")]
+        self.assertEqual(self.passer(d)["etat"], "in")
+        self.assertEqual(self.passer(d, lieux=["rbx"])["etat"], "out")
+        self.assertFalse(self.passer(d, lieux=["mil"])["correspond"])
 
     def test_noms(self):
         self.assertEqual(stock.nom_disques("hybridsoftraid-4x4000sa-1x500nvme-x"), "4 × 4 To HDD + 1 × 500 Go NVMe")

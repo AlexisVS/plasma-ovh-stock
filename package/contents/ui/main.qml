@@ -14,13 +14,22 @@ PlasmoidItem {
     property bool occupe: false
     property string ouvert: ""
 
-    readonly property var enStock: modeles.filter(m => m.etat === "in")
+    readonly property var retenus: modeles.filter(m => m.correspond)
+    readonly property var enStock: retenus.filter(m => m.etat === "in")
+    readonly property string filtre: {
+        const c = Plasmoid.configuration
+        return JSON.stringify({ coeurs: c.fCoeurs, ghz: c.fGhz10 / 10, ram: c.fRam, hdd: c.fHddTo * 1000, flash: c.fFlashGo,
+                                mbits: c.fMbits, prix: c.fPrix, lieux: Array.from(c.fLieux) })
+    }
+    readonly property bool filtreActif: { const f = JSON.parse(filtre); return Object.keys(f).some(k => k === "lieux" ? f[k].length > 0 : f[k] > 0) }
+    property bool aRefaire: false
+    onFiltreChanged: pause.restart()
     readonly property int suivis: enStock.filter(m => surveille(m)).length
 
     function surveille(m) {
         const c = Plasmoid.configuration
         const gamme = { ks: c.alerteKs, vps: c.alerteVps, sys: c.alerteSys }[m.gamme]
-        return gamme && !c.muets.includes(m.id)
+        return gamme && m.correspond && !c.muets.includes(m.id)
     }
     function basculerAlerte(m) {
         const muets = Array.from(Plasmoid.configuration.muets)
@@ -31,16 +40,19 @@ PlasmoidItem {
     function euros(x) { return x.toFixed(2).replace(".", ",") + " €" }
     function heure(s) { return Qt.formatTime(new Date(s * 1000), "HH:mm") }
     function phrase(m) {
-        const prix = euros(m.prix) + " TTC par mois"
+        const prix = euros(m.prixConfig) + " TTC par mois"
+        if (!m.correspond) return "Il ne correspond pas à tes filtres. À partir de " + euros(m.prix) + " TTC par mois."
         if (m.etat === "in") return "En stock à " + m.villes.join(", ") + ". " + prix + "."
         return (m.etat === "soon" ? "Annoncé pour bientôt. " : m.etat === "ask" ? "Stock à vérifier. " : m.etat === "unk" ? "Stock non communiqué. " : "Pas encore en stock. ") + prix + "."
     }
 
     function verifier() {
-        if (occupe) return
+        if (occupe) { aRefaire = true; return }
         occupe = true
+        aRefaire = false
         garde.restart()
-        lecteur.connectSource(lecteur.commande)
+        lecteur.enCours = lecteur.commande + " '" + filtre + "'"
+        lecteur.connectSource(lecteur.enCours)
     }
     function recevoir(texte) {
         let r
@@ -88,6 +100,7 @@ PlasmoidItem {
     P5Support.DataSource {
         id: lecteur
         readonly property string commande: "python3 '" + decodeURIComponent(Qt.resolvedUrl("../code/stock.py").toString().replace("file://", "")).replace(/'/g, "'\\''") + "'"
+        property string enCours: ""
         engine: "executable"
         onNewData: (source, data) => {
             disconnectSource(source)
@@ -95,13 +108,14 @@ PlasmoidItem {
             root.occupe = false
             if (data["exit code"] === 0) root.recevoir(data.stdout)
             else root.erreur = "Le lecteur de stock a échoué"
+            if (root.aRefaire) root.verifier()
         }
     }
     // Filet de sécurité si le lecteur ne rend jamais la main.
     Timer {
         id: garde
         interval: 120000
-        onTriggered: { lecteur.disconnectSource(lecteur.commande); root.occupe = false; root.erreur = "Pas de réponse" }
+        onTriggered: { lecteur.disconnectSource(lecteur.enCours); root.occupe = false; root.erreur = "Pas de réponse" }
     }
     Timer {
         interval: Math.max(1, Plasmoid.configuration.minutes) * 60000
@@ -110,6 +124,7 @@ PlasmoidItem {
         triggeredOnStart: true
         onTriggered: root.verifier()
     }
+    Timer { id: pause; interval: 400; onTriggered: root.verifier() }
     Component {
         id: modeleNotif
         Notification {

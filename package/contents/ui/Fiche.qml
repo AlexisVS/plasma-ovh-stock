@@ -25,7 +25,12 @@ ColumnLayout {
         return t
     }
     function indexDe(cle) {
-        return choix[cle] ?? Math.max(0, (modele[cle] ?? []).findIndex(o => o.defaut))
+        return choix[cle] ?? Math.max(0, premier(modele[cle] ?? []))
+    }
+    // L'option par défaut, ou la première qui répond aux filtres.
+    function premier(options) {
+        const i = options.findIndex(o => o.defaut && o.convient !== false)
+        return i >= 0 ? i : options.findIndex(o => o.convient !== false)
     }
     spacing: 0
 

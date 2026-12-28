@@ -12,8 +12,8 @@ PlasmaExtras.Representation {
     readonly property string gamme: gammes[onglets.currentIndex].id
     readonly property var visibles: {
         const rang = { "in": 0, soon: 1, ask: 2, unk: 3, out: 4 }
-        return racine.modeles.filter(m => !gamme || m.gamme === gamme)
-            .sort((a, b) => rang[a.etat] - rang[b.etat] || b.nouveau - a.nouveau || a.prix - b.prix)
+        return racine.retenus.filter(m => (!gamme || m.gamme === gamme) && !(Plasmoid.configuration.fMasquerRupture && m.etat === "out"))
+            .sort((a, b) => rang[a.etat] - rang[b.etat] || b.nouveau - a.nouveau || a.prixConfig - b.prixConfig)
     }
     readonly property var fiche: racine.modeles.find(m => m.id === racine.ouvert) ?? null
     // Garde le dernier modèle le temps que la fiche se ferme.
@@ -68,6 +68,16 @@ PlasmaExtras.Representation {
                 PC.ToolTip.visible: hovered
             }
             PC.ToolButton {
+                visible: fenetre.fiche === null
+                icon.name: "view-filter-symbolic"
+                display: PC.AbstractButton.IconOnly
+                checked: fenetre.racine.filtreActif
+                text: "Filtres"
+                onClicked: Plasmoid.internalAction("configure").trigger()
+                PC.ToolTip.text: fenetre.racine.filtreActif ? "Filtres actifs" : text
+                PC.ToolTip.visible: hovered
+            }
+            PC.ToolButton {
                 icon.name: "view-refresh-symbolic"
                 display: PC.AbstractButton.IconOnly
                 enabled: !fenetre.racine.occupe
@@ -86,7 +96,7 @@ PlasmaExtras.Representation {
             font: Kirigami.Theme.smallFont
             opacity: 0.75
             text: fenetre.racine.date === 0 ? "Première vérification en cours"
-                : "Vérifié à " + fenetre.racine.heure(fenetre.racine.date) + ". Prix TTC par mois. ✓ en stock, ? à vérifier, estompé : rupture."
+                : "Vérifié à " + fenetre.racine.heure(fenetre.racine.date) + ". " + (fenetre.racine.filtreActif ? fenetre.racine.retenus.length + " modèles sur " + fenetre.racine.modeles.length + ". " : "") + "Prix TTC par mois. ✓ en stock, ? à vérifier, estompé : rupture."
         }
     }
 
@@ -120,7 +130,7 @@ PlasmaExtras.Representation {
                     width: parent.width - Kirigami.Units.gridUnit * 4
                     visible: liste.count === 0
                     iconName: "network-server"
-                    text: fenetre.racine.date ? "Aucun modèle dans cette gamme" : "Lecture du catalogue"
+                    text: fenetre.racine.date ? (fenetre.racine.filtreActif || Plasmoid.configuration.fMasquerRupture ? "Aucun serveur ne correspond à tes filtres" : "Aucun modèle dans cette gamme") : "Lecture du catalogue"
                 }
             }
         }

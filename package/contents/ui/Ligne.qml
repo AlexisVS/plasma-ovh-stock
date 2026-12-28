@@ -11,7 +11,7 @@ PC.ItemDelegate {
     readonly property var specs: [
         ["Processeur", modelData.gamme === "vps" ? modelData.cpu + ", fréquence non publiée" : [modelData.cpu, modelData.coeurs].filter(Boolean).join(", ")],
         ["Mémoire", modelData.ramResume],
-        ["Disques", modelData.disque ?? enumerer(modelData.disques)],
+        ["Disques", modelData.disque ?? enumerer(modelData.disques.filter(d => d.convient))],
         ["Réseau", modelData.reseau],
         ["Lieux", modelData.sites.length ? enumerer(modelData.sites) : "Aucun en Europe pour l'instant"]
     ].filter(s => s[1])
@@ -49,7 +49,7 @@ PC.ItemDelegate {
             Layout.rightMargin: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing * 1.5
             PC.Label { text: ligne.modelData.nom; font.bold: true }
-            PC.Label { text: ligne.racine.euros(ligne.modelData.prix); opacity: 0.85 }
+            PC.Label { text: ligne.racine.euros(ligne.modelData.prixConfig); opacity: 0.85 }
             Rectangle {
                 visible: ligne.modelData.nouveau
                 implicitWidth: neuf.implicitWidth + 8

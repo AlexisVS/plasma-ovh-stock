@@ -8,5 +8,14 @@
     <entry name="alerteSys" type="Bool"><default>false</default></entry>
     <entry name="muets" type="StringList"><default></default></entry>
     <entry name="filtre" type="Int"><default>0</default></entry>
+    <entry name="fCoeurs" type="Int"><default>0</default></entry>
+    <entry name="fGhz10" type="Int"><default>0</default></entry>
+    <entry name="fRam" type="Int"><default>0</default></entry>
+    <entry name="fHddTo" type="Int"><default>0</default></entry>
+    <entry name="fFlashGo" type="Int"><default>0</default></entry>
+    <entry name="fMbits" type="Int"><default>0</default></entry>
+    <entry name="fPrix" type="Int"><default>0</default></entry>
+    <entry name="fLieux" type="StringList"><default></default></entry>
+    <entry name="fMasquerRupture" type="Bool"><default>false</default></entry>
   </group>
 </kcfg>
