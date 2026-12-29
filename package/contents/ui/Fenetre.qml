@@ -9,11 +9,26 @@ PlasmaExtras.Representation {
     id: fenetre
     required property var racine
     readonly property var gammes: [{ id: "", nom: "Tous" }, { id: "ks", nom: "Kimsufi" }, { id: "vps", nom: "VPS" }, { id: "sys", nom: "So you Start" }]
+    // Le code est « stock », « prix », « prixDesc » ou le champ du modèle à trier du plus grand au plus petit.
+    readonly property var tris: [
+        { code: "stock", nom: "Disponibles d'abord" }, { code: "prix", nom: "Prix croissant" }, { code: "prixDesc", nom: "Prix décroissant" },
+        { code: "ghz", nom: "Fréquence boost" }, { code: "nbCoeurs", nom: "Nombre de cœurs" }, { code: "ramMax", nom: "Mémoire maximale" },
+        { code: "stockageMax", nom: "Stockage maximal" }, { code: "mbits", nom: "Bande passante" }]
+    readonly property string tri: tris.some(t => t.code === Plasmoid.configuration.tri) ? Plasmoid.configuration.tri : "stock"
+    onTriChanged: Qt.callLater(() => liste.positionViewAtBeginning())
     readonly property string gamme: gammes[onglets.currentIndex].id
     readonly property var visibles: {
         const rang = { "in": 0, soon: 1, ask: 2, unk: 3, out: 4 }
         return racine.retenus.filter(m => (!gamme || m.gamme === gamme) && !(Plasmoid.configuration.fMasquerRupture && m.etat === "out"))
-            .sort((a, b) => rang[a.etat] - rang[b.etat] || b.nouveau - a.nouveau || a.prixConfig - b.prixConfig)
+            .sort((a, b) => {
+                const prix = a.prixConfig - b.prixConfig
+                switch (tri) {
+                case "prix": return prix
+                case "prixDesc": return -prix
+                case "stock": return rang[a.etat] - rang[b.etat] || b.nouveau - a.nouveau || prix
+                default: return (b[tri] ?? 0) - (a[tri] ?? 0) || prix
+                }
+            })
     }
     readonly property var fiche: racine.modeles.find(m => m.id === racine.ouvert) ?? null
     // Garde le dernier modèle le temps que la fiche se ferme.
@@ -66,6 +81,29 @@ PlasmaExtras.Representation {
                 onClicked: fenetre.racine.basculerAlerte(fenetre.fiche)
                 PC.ToolTip.text: text
                 PC.ToolTip.visible: hovered
+            }
+            PC.ToolButton {
+                id: boutonTri
+                visible: fenetre.fiche === null
+                icon.name: "view-sort-symbolic"
+                display: PC.AbstractButton.IconOnly
+                checked: fenetre.tri !== "stock"
+                text: "Trier : " + fenetre.tris.find(t => t.code === fenetre.tri).nom
+                onClicked: menuTri.opened ? menuTri.close() : menuTri.popup(boutonTri, 0, boutonTri.height)
+                PC.ToolTip.text: text
+                PC.ToolTip.visible: hovered && !menuTri.opened
+                PC.Menu {
+                    id: menuTri
+                    Repeater {
+                        model: fenetre.tris
+                        PC.MenuItem {
+                            required property var modelData
+                            text: modelData.nom
+                            icon.name: fenetre.tri === modelData.code ? "checkmark-symbolic" : ""
+                            onTriggered: Plasmoid.configuration.tri = modelData.code
+                        }
+                    }
+                }
             }
             PC.ToolButton {
                 visible: fenetre.fiche === null

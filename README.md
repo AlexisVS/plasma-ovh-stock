@@ -50,7 +50,8 @@ kpackagetool6 -t Plasma/Applet -r io.github.alexisvs.ovhstock
 ## Tout voir d'un coup d'œil
 
 Chaque serveur montre son processeur avec la fréquence boost, sa mémoire, ses options de disques, sa bande
-passante, ses lieux et son prix. Les serveurs disponibles passent en haut de la liste.
+passante, ses lieux et son prix. Les serveurs disponibles passent en haut de la liste, ou tu choisis l'ordre : prix
+croissant ou décroissant, fréquence boost, cœurs, mémoire, stockage, bande passante.
 
 | Dans le widget | Ce que ça veut dire |
 |---|---|

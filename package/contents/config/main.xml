@@ -17,5 +17,6 @@
     <entry name="fPrix" type="Int"><default>0</default></entry>
     <entry name="fLieux" type="StringList"><default></default></entry>
     <entry name="fMasquerRupture" type="Bool"><default>false</default></entry>
+    <entry name="tri" type="String"><default>stock</default></entry>
   </group>
 </kcfg>

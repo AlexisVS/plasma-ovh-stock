@@ -61,6 +61,11 @@ class Test(unittest.TestCase):
         self.assertEqual((m["correspond"], m["etat"], m["prixConfig"]), (True, "out", 30))
         self.assertEqual([o["convient"] for o in m["disques"]], [False, True, False])
 
+    def test_maximums_pour_le_tri(self):
+        m = self.passer([])
+        self.assertEqual((m["ramMax"], m["stockageMax"]), (64, 12000))
+        self.assertEqual(self.passer([], prix=20)["ramMax"], 32)
+
     def test_filtre_prix_options_comprises(self):
         self.assertTrue(self.passer([], hdd=8000, prix=30)["correspond"])
         self.assertFalse(self.passer([], hdd=8000, prix=29)["correspond"])

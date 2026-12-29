@@ -18,7 +18,7 @@ from pathlib import Path
 
 API = "https://eu.api.ovh.com/v1"
 TVA = 1.21
-VERSION = 4  # à augmenter quand le résumé du catalogue change de forme
+VERSION = 5  # à augmenter quand le résumé du catalogue change de forme
 CATALOGUE_ECO = 5 * 60
 CATALOGUE_VPS = 30 * 60
 NOUVEAU = 7 * 86400
@@ -145,7 +145,11 @@ def resumer_eco(cat):
         c = (technique(p, produits).get("server") or {}).get("cpu") or {}
         coeurs = ""
         if c.get("cores"):
-            coeurs = f"{c['cores']} cœurs, {c.get('threads', c['cores'])} threads"
+            # L'API compte par processeur, et certains serveurs en ont deux.
+            nb = c.get("number") or 1
+            coeurs = f"{c['cores'] * nb} cœurs, {c.get('threads', c['cores']) * nb} threads"
+            if nb > 1:
+                coeurs = f"{nb} processeurs, {coeurs}"
             if c.get("boost"):
                 coeurs += f", {nombre(c['boost'])} GHz en boost"
             elif c.get("frequency"):
@@ -298,6 +302,9 @@ def filtrer(m, configs, f):
     m["lieux"] = {v: meilleur(e) for v, e in par_lieu.items()}
     m["correspond"] = bool(vendues)
     m["etat"] = meilleur(m["lieux"].values()) if vendues else "out"
+    # Pour trier : le maximum possible parmi les configurations retenues.
+    m["ramMax"] = max((c["ram"] for c in vendues), default=0)
+    m["stockageMax"] = max((c["hdd"] + c["flash"] for c in vendues), default=0)
     dispo = [c for c in vendues if "in" in c["lieux"].values()]
     m["prixConfig"] = min((c["prix"] for c in dispo or vendues), default=m["prix"])
     for cle, champ in (("disques", "disque"), ("memoires", "mem")):
